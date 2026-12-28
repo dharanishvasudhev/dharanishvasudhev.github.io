@@ -362,23 +362,31 @@ html[data-theme="light"] .orb { opacity: 0.22; }
 }
 
 .avatar-ring {
+  position: relative;
   width: 210px;
   height: 210px;
   border-radius: 50%;
   padding: 5px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2), var(--accent-3));
   box-shadow: 0 22px 55px rgba(56, 189, 248, 0.22);
-  display: grid;
-  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .avatar-img,
 .avatar-initials {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
   border-radius: 50%;
-  object-fit: cover;
   background: var(--bg-elev);
+  display: block;
+}
+
+.avatar-img {
+  object-fit: cover;
+  object-position: center;
 }
 
 .avatar-initials {
@@ -528,27 +536,70 @@ html[data-theme="light"] .orb { opacity: 0.22; }
 
 .heatmap-scroll {
   overflow-x: auto;
-  padding-bottom: 0.25rem;
+  overflow-y: hidden;
+  padding: 0.25rem 0 0.75rem;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) rgba(148, 163, 184, 0.14);
+}
+
+.heatmap-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  border-radius: 999px;
 }
 
 .heatmap-grid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(7, 14px);
-  gap: 4px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
   width: max-content;
 }
 
+.heatmap-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heatmap-month-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.heatmap-month-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 13px);
+  gap: 4px;
+}
+
 .heat-cell {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 3px;
   background: var(--heat-0);
   transition: transform 0.12s ease;
 }
 
+.heat-cell.empty-pad {
+  background: transparent;
+  pointer-events: none;
+}
+
 .heat-cell.interactive:hover {
-  transform: scale(1.25);
+  transform: scale(1.28);
   outline: 2px solid var(--accent);
   cursor: pointer;
 }
@@ -562,12 +613,19 @@ html[data-theme="light"] .orb { opacity: 0.22; }
   z-index: 80;
   pointer-events: none;
   background: var(--card-solid);
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent);
   border-radius: 10px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.55rem 0.8rem;
   font-size: 0.8rem;
   box-shadow: var(--shadow);
-  max-width: 260px;
+  max-width: 280px;
+}
+
+.heatmap-tooltip-hint {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* Skills */

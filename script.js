@@ -168,67 +168,128 @@
     });
   }
 
-  // Activity Heatmap built from projects.csv dates
+  // Month-wise scrollable Activity Heatmap built from ALL projects & repo dates
   var hmGrid = document.getElementById("heatmap-grid");
   var hmSummary = document.getElementById("heatmap-summary");
   var hmTip = document.getElementById("heatmap-tooltip");
+  var hmScroll = document.querySelector(".heatmap-scroll");
   if (hmGrid && hmSummary) {
     var byDate = {};
+    var minTs = Infinity;
     var maxTs = 0;
     projects.forEach(function (p) {
       if (!p.date) return;
       if (!byDate[p.date]) byDate[p.date] = [];
       byDate[p.date].push(p);
       var t = Date.parse(p.date + "T00:00:00Z");
-      if (!isNaN(t) && t > maxTs) maxTs = t;
+      if (!isNaN(t)) {
+        if (t > maxTs) maxTs = t;
+        if (t < minTs) minTs = t;
+      }
     });
-    var endDate = maxTs ? new Date(maxTs) : new Date();
-    // Show 18 full weeks ending on the latest project's week
-    var totalDays = 18 * 7;
-    var startDate = new Date(endDate.getTime());
-    startDate.setUTCDate(startDate.getUTCDate() - (totalDays - 1));
-    // Align to Sunday
-    startDate.setUTCDate(startDate.getUTCDate() - startDate.getUTCDay());
 
     var activeDays = Object.keys(byDate).length;
     hmSummary.textContent = projects.length + " project(s) across " + activeDays + " active day(s)";
 
-    var cursor = new Date(startDate.getTime());
-    while (cursor <= endDate || cursor.getUTCDay() !== 0) {
-      var iso = cursor.toISOString().slice(0, 10);
-      var items = byDate[iso] || [];
-      var lvl = items.length === 0 ? 0 : items.length === 1 ? 2 : 3;
-      var cell = document.createElement("span");
-      cell.className = "heat-cell lvl-" + lvl + (items.length ? " interactive" : "");
-      cell.setAttribute("data-date", iso);
-      cell.setAttribute("aria-label", iso + ": " + items.length + " project(s)");
-      if (items.length) {
-        (function (dateIso, list) {
-          cell.addEventListener("mouseenter", function (ev) {
-            if (!hmTip) return;
-            hmTip.textContent = "";
-            var strong = document.createElement("strong");
-            strong.textContent = dateIso;
-            hmTip.appendChild(strong);
-            list.forEach(function (item) {
-              var line = document.createElement("div");
-              line.textContent = "• " + item.title;
-              hmTip.appendChild(line);
-            });
-            hmTip.classList.remove("hidden");
-            hmTip.style.left = Math.min(window.innerWidth - 270, ev.clientX + 12) + "px";
-            hmTip.style.top = (ev.clientY - 56) + "px";
-          });
-          cell.addEventListener("mouseleave", function () {
-            if (hmTip) hmTip.classList.add("hidden");
-          });
-          cell.addEventListener("click", function () {
-            openModal(list[0]);
-          });
-        })(iso, items);
+    var endRef = maxTs ? new Date(maxTs) : new Date();
+    var startRef = minTs !== Infinity ? new Date(minTs) : new Date(endRef.getTime());
+    var startYear = startRef.getUTCFullYear();
+    var startMonth = startRef.getUTCMonth();
+    var endYear = endRef.getUTCFullYear();
+    var endMonth = endRef.getUTCMonth();
+
+    // Ensure at least 4 months shown when all projects are close together
+    var totalMonths = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
+    if (totalMonths < 4) {
+      startMonth -= (4 - totalMonths);
+      while (startMonth < 0) { startMonth += 12; startYear -= 1; }
+    }
+
+    var monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    var y = startYear;
+    var m = startMonth;
+
+    function formatPrettyDate(iso) {
+      var parts = iso.split("-");
+      if (parts.length !== 3) return iso;
+      return monthNames[parseInt(parts[1], 10) - 1] + " " + parseInt(parts[2], 10) + ", " + parts[0];
+    }
+
+    while (y < endYear || (y === endYear && m <= endMonth)) {
+      var monthBox = document.createElement("div");
+      monthBox.className = "heatmap-month";
+
+      var label = document.createElement("div");
+      label.className = "heatmap-month-label";
+      label.textContent = monthNames[m] + " " + y;
+      monthBox.appendChild(label);
+
+      var mGrid = document.createElement("div");
+      mGrid.className = "heatmap-month-grid";
+
+      var firstDay = new Date(Date.UTC(y, m, 1));
+      var daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      var leadBlanks = firstDay.getUTCDay();
+      for (var b = 0; b < leadBlanks; b += 1) {
+        var pad = document.createElement("span");
+        pad.className = "heat-cell empty-pad";
+        mGrid.appendChild(pad);
       }
-      hmGrid.appendChild(cell);
-      cursor.setUTCDate(cursor.getUTCDate() + 1);
+
+      for (var d = 1; d <= daysInMonth; d += 1) {
+        var mm = String(m + 1).padStart(2, "0");
+        var dd = String(d).padStart(2, "0");
+        var iso = y + "-" + mm + "-" + dd;
+        var items = byDate[iso] || [];
+        var lvl = items.length === 0 ? 0 : items.length === 1 ? 2 : 3;
+        var cell = document.createElement("span");
+        cell.className = "heat-cell lvl-" + lvl + (items.length ? " interactive" : "");
+        cell.setAttribute("data-date", iso);
+        cell.setAttribute("title", iso + (items.length ? " — " + items.map(function (it) { return it.title; }).join(", ") : ""));
+        if (items.length) {
+          (function (dateIso, list) {
+            cell.addEventListener("mouseenter", function (ev) {
+              if (!hmTip) return;
+              hmTip.textContent = "";
+              var strong = document.createElement("strong");
+              strong.textContent = formatPrettyDate(dateIso);
+              hmTip.appendChild(strong);
+              list.forEach(function (item) {
+                var line = document.createElement("div");
+                line.textContent = "• " + item.title;
+                hmTip.appendChild(line);
+              });
+              var hint = document.createElement("div");
+              hint.className = "heatmap-tooltip-hint";
+              hint.textContent = "Click to view project →";
+              hmTip.appendChild(hint);
+              hmTip.classList.remove("hidden");
+              var left = Math.min(window.innerWidth - 290, Math.max(10, ev.clientX + 12));
+              var top = Math.max(10, ev.clientY - 76);
+              hmTip.style.left = left + "px";
+              hmTip.style.top = top + "px";
+            });
+            cell.addEventListener("mouseleave", function () {
+              if (hmTip) hmTip.classList.add("hidden");
+            });
+            cell.addEventListener("click", function () {
+              openModal(list[0]);
+            });
+          })(iso, items);
+        }
+        mGrid.appendChild(cell);
+      }
+
+      monthBox.appendChild(mGrid);
+      hmGrid.appendChild(monthBox);
+
+      m += 1;
+      if (m > 11) { m = 0; y += 1; }
+    }
+
+    // Start scrolled to the most recent month while allowing horizontal scroll back to all past months
+    if (hmScroll) {
+      setTimeout(function () { hmScroll.scrollLeft = hmScroll.scrollWidth; }, 50);
     }
   }
 
