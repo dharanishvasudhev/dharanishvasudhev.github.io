@@ -289,7 +289,11 @@
 
     // Start scrolled to the most recent month while allowing horizontal scroll back to all past months
     if (hmScroll) {
-      setTimeout(function () { hmScroll.scrollLeft = hmScroll.scrollWidth; }, 50);
+      var scrollLatest = function () { hmScroll.scrollLeft = hmScroll.scrollWidth; };
+      scrollLatest();
+      if (window.requestAnimationFrame) window.requestAnimationFrame(scrollLatest);
+      setTimeout(scrollLatest, 120);
+      setTimeout(scrollLatest, 400);
     }
   }
 
